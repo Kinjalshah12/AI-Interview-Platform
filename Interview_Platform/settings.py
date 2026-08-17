@@ -48,6 +48,7 @@ THIRD_PARTY_APPS = [
 LOCAL_APPS = [
     "apps.users",
     "apps.interviews",
+    "apps.ai",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -66,7 +67,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-ROOT_URLCONF = "AI_Interview_Platform.urls"
+ROOT_URLCONF = "Interview_Platform.urls"
 
 # ---------------------------------------------------------------------------
 # Templates
@@ -87,7 +88,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "AI_Interview_Platform.wsgi.application"
+WSGI_APPLICATION = "Interview_Platform.wsgi.application"
 
 # ---------------------------------------------------------------------------
 # Database
