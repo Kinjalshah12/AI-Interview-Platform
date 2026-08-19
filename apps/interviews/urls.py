@@ -9,6 +9,7 @@ Note on /api/questions/{id}/answer/:
 """
 from django.urls import path
 from .views import (
+    GenerateQuestionsView,
     InterviewDetailView,
     InterviewListCreateView,
     InterviewResultsView,
@@ -26,6 +27,7 @@ urlpatterns = [
 
     # Question endpoints (sub-resource of session)
     path("<int:session_id>/questions/", QuestionListCreateView.as_view(), name="question-list-create"),
+    path("<int:session_id>/questions/generate/", GenerateQuestionsView.as_view(), name="question-generate"),
 
     # Answer submission (acts on a specific question)
     path("questions/<int:question_id>/answer/", SubmitAnswerView.as_view(), name="submit-answer"),

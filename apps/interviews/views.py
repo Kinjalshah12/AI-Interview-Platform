@@ -3,13 +3,14 @@ Interview views.
 
 Endpoint map:
 
-    POST   /api/interviews/                    InterviewListCreateView
-    GET    /api/interviews/                    InterviewListCreateView
-    GET    /api/interviews/{id}/               InterviewDetailView
-    POST   /api/interviews/{id}/questions/     QuestionListCreateView
-    GET    /api/interviews/{id}/questions/     QuestionListCreateView
-    POST   /api/questions/{id}/answer/         SubmitAnswerView
-    GET    /api/interviews/{id}/results/       InterviewResultsView
+    POST   /api/interviews/                            InterviewListCreateView
+    GET    /api/interviews/                            InterviewListCreateView
+    GET    /api/interviews/{id}/                       InterviewDetailView
+    POST   /api/interviews/{id}/questions/             QuestionListCreateView
+    GET    /api/interviews/{id}/questions/             QuestionListCreateView
+    POST   /api/interviews/{id}/questions/generate/   GenerateQuestionsView
+    POST   /api/questions/{id}/answer/                SubmitAnswerView
+    GET    /api/interviews/{id}/results/               InterviewResultsView
 
 All responses use the standard envelope from apps.core.response:
 
@@ -26,12 +27,14 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
+from apps.ai.services.question_generator import generate_questions
 from apps.core.response import api_response
 
 from .models import InterviewSession, Question, SessionStatus
 from .permissions import IsInterviewOwner, IsQuestionSessionOwner
 from .serializers import (
     AddQuestionSerializer,
+    GenerateQuestionsSerializer,
     InterviewResultsSerializer,
     InterviewSessionDetailSerializer,
     InterviewSessionSerializer,
@@ -181,8 +184,66 @@ class SubmitAnswerView(APIView):
 
 
 # ---------------------------------------------------------------------------
-# GET /api/interviews/{id}/results/
+# POST /api/interviews/{id}/questions/generate/
 # ---------------------------------------------------------------------------
+
+class GenerateQuestionsView(APIView):
+    """
+    AI-powered question generation for an interview session.
+
+    Reads the session's role, difficulty, skills, and experience_level to
+    build the prompt.  Accepts an optional `question_count` override (default 5).
+
+    On success, bulk-creates the generated questions and returns them.
+    """
+    permission_classes = [IsAuthenticated, IsInterviewOwner]
+
+    def post(self, request, session_id):
+        session = get_object_or_404(InterviewSession, pk=session_id)
+        self.check_object_permissions(request, session)
+
+        serializer = GenerateQuestionsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        question_count = serializer.validated_data["question_count"]
+
+        try:
+            generated = generate_questions(
+                role=session.role,
+                difficulty=session.difficulty,
+                question_count=question_count,
+                skills=session.skills or [],
+                experience_level=session.experience_level,
+            )
+        except ValueError as exc:
+            return api_response(
+                str(exc),
+                data=None,
+                status_code=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        # Determine the starting order (after any existing questions)
+        existing_max = (
+            session.questions.order_by("-order").values_list("order", flat=True).first()
+        )
+        start_order = (existing_max + 1) if existing_max is not None else 1
+
+        questions = Question.objects.bulk_create([
+            Question(
+                session=session,
+                text=q["text"],
+                question_type=q["question_type"],
+                expected_answer=q["expected_answer"],
+                order=start_order + idx,
+            )
+            for idx, q in enumerate(generated)
+        ])
+
+        return api_response(
+            f"{len(questions)} questions generated successfully.",
+            data=QuestionSerializer(questions, many=True).data,
+            status_code=status.HTTP_201_CREATED,
+        )
+
 
 class InterviewResultsView(APIView):
     permission_classes = [IsAuthenticated, IsInterviewOwner]

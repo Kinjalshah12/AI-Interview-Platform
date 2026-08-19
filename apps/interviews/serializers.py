@@ -185,6 +185,19 @@ class AddQuestionSerializer(serializers.ModelSerializer):
 
 
 # ---------------------------------------------------------------------------
+# GenerateQuestions — input for POST /api/interviews/{id}/questions/generate/
+# ---------------------------------------------------------------------------
+
+class GenerateQuestionsSerializer(serializers.Serializer):
+    """
+    Input-only serializer for the AI question generation endpoint.
+
+    Accepts an optional `question_count` (1–20, default 5).
+    """
+    question_count = serializers.IntegerField(min_value=1, max_value=20, default=5)
+
+
+# ---------------------------------------------------------------------------
 # InterviewSession — List / Create
 # ---------------------------------------------------------------------------
 
